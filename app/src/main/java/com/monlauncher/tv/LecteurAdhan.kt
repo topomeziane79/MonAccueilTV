@@ -13,7 +13,7 @@ import android.util.Log
 import java.io.File
 import kotlin.math.roundToInt
 
-/** Liste les fichiers d'adhan : assets/*.mp3 et assets/adhans/*.mp3 */
+/** Liste les fichiers d adhan (dossiers assets et assets/adhans). */
 object AdhanFichiers {
     private val EXT = listOf(".mp3", ".m4a", ".ogg", ".aac", ".wav")
 

@@ -201,6 +201,7 @@ private fun Section(titre: String, content: @Composable ColumnScope.() -> Unit) 
     }
 }
 
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun Choix(
     options: List<Pair<String, String>>,
