@@ -22,17 +22,35 @@ object WikimediaPhotos {
 
     // Catégories de photos sélectionnées (qualité vérifiée par la communauté)
     private val CATEGORIES = listOf(
-        "Featured pictures of Algeria",
-        "Quality images of Algeria",
+        // Nature
         "Quality images from Wiki Loves Earth 2015 in Algeria",
         "Quality images from Wiki Loves Earth 2016 in Algeria",
         "Quality images from Wiki Loves Earth 2017 in Algeria",
-        "Quality images of Algiers",
+        "Quality images from Wiki Loves Earth 2018 in Algeria",
+        "Landscapes of Algeria",
+        "Mountains of Algeria",
+        "Beaches of Algeria",
+        "Sahara in Algeria",
+        "Tassili n'Ajjer",
+        "Djurdjura National Park",
         "Quality images of Tassili n'Ajjer",
+        // Villes
+        "Quality images of Algiers",
+        "Casbah of Algiers",
+        "Views of Algiers",
+        "Ghardaïa",
+        "Constantine, Algeria",
+        "Oran",
+        "Featured pictures of Algeria",
     )
 
-    // On écarte les photos d'intérieur de musée, objets, etc.
-    private val EXCLUS = listOf("museum", "musée", "bardo", "coin", "stamp", "statue", "mosaic")
+    // On écarte ce qui n'est ni paysage ni ville (sport, portraits, musées, objets…)
+    private val EXCLUS = listOf(
+        "museum", "musée", "bardo", "coin", "stamp", "statue", "mosaic",
+        "football", "soccer", "match", " vs ", "player", "joueur", "team", "équipe",
+        "portrait", "minister", "ministre", "president", "président", "meeting",
+        "concert", "conference", "interior", "intérieur", "manuscript", "logo", "map", "carte",
+    )
 
     private const val USER_AGENT =
         "MonAccueilTV/1.0 (https://github.com/topomeziane79/MonAccueilTV)"
@@ -57,7 +75,7 @@ object WikimediaPhotos {
         val api = "https://commons.wikimedia.org/w/api.php?action=query&format=json" +
             "&generator=categorymembers&gcmtype=file&gcmlimit=200" +
             "&gcmtitle=" + URLEncoder.encode("Category:$category", "UTF-8") +
-            "&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=1920" +
+            "&prop=imageinfo%7Ccategories&cllimit=50&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=1920" +
             "&iiextmetadatafilter=Artist%7CLicenseShortName%7CObjectName"
         val body = open(api).inputStream.bufferedReader().use { it.readText() }
         val pages = JSONObject(body).optJSONObject("query")?.optJSONObject("pages")
@@ -68,6 +86,8 @@ object WikimediaPhotos {
             val page = pages.optJSONObject(key) ?: continue
             val title = page.optString("title")
             if (EXCLUS.any { title.contains(it, ignoreCase = true) }) continue
+            val cats = page.optJSONArray("categories")?.toString().orEmpty()
+            if (EXCLUS.any { cats.contains(it, ignoreCase = true) }) continue
             if (!title.lowercase().let { it.endsWith(".jpg") || it.endsWith(".jpeg") }) continue
             val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
             val w = info.optInt("width")

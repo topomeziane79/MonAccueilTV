@@ -41,6 +41,8 @@ import java.time.format.DateTimeFormatter
 class AdhanActivity : ComponentActivity() {
 
     private var priere by mutableStateOf("Prière")
+    private var lecteurLocal: LecteurAdhan? = null
+    private var joueLocal by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,15 +58,19 @@ class AdhanActivity : ComponentActivity() {
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
         )
         priere = intent.getStringExtra(EXTRA_PRIERE) ?: priere
+        if (intent.getBooleanExtra(EXTRA_JOUER, false) && !AdhanService.enCours.value) {
+            jouerIci()
+        }
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                val enCours by AdhanService.enCours.collectAsState()
+                val enCoursService by AdhanService.enCours.collectAsState()
+                val enCours = enCoursService || joueLocal
                 // Fermer l'écran quand l'adhan est terminé
                 LaunchedEffect(enCours) {
                     if (!enCours) {
                         delay(1500)
-                        if (!AdhanService.enCours.value) finish()
+                        if (!AdhanService.enCours.value && !joueLocal) finish()
                     }
                 }
                 BackHandler { arreter() }
@@ -87,7 +93,30 @@ class AdhanActivity : ComponentActivity() {
         priere = intent.getStringExtra(EXTRA_PRIERE) ?: priere
     }
 
+    /** Secours : la télé a refusé le service, l'écran joue l'adhan lui-même. */
+    @Suppress("DEPRECATION")
+    private fun jouerIci() {
+        runCatching {
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            pm.newWakeLock(
+                android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "MonAccueil:adhan-ecran",
+            ).acquire(5_000L)
+        }
+        val l = LecteurAdhan(this)
+        lecteurLocal = l
+        joueLocal = true
+        l.jouer(Reglages.fichierAdhan, Reglages.volumeAdhan) { joueLocal = false }
+    }
+
+    override fun onDestroy() {
+        lecteurLocal?.arreter()
+        super.onDestroy()
+    }
+
     private fun arreter() {
+        lecteurLocal?.arreter()
+        joueLocal = false
         stopService(Intent(this, AdhanService::class.java))
         finish()
     }

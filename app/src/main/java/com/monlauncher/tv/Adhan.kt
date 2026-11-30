@@ -32,6 +32,7 @@ import kotlin.math.roundToInt
 
 private const val TAG = "MonAccueil"
 const val EXTRA_PRIERE = "priere"
+const val EXTRA_JOUER = "jouer"
 
 /** Programme la prochaine alarme d'adhan. */
 object AdhanScheduler {
@@ -106,7 +107,17 @@ class AdhanReceiver : BroadcastReceiver() {
             else -> {
                 val priere = intent.getStringExtra(EXTRA_PRIERE) ?: "Prière"
                 runCatching { AdhanScheduler.start(context, priere) }
-                    .onFailure { Log.e(TAG, "Adhan non démarré", it) }
+                    .onFailure {
+                        Log.w(TAG, "Service refusé, l'écran de l'adhan joue lui-même", it)
+                        runCatching {
+                            context.startActivity(
+                                Intent(context, AdhanActivity::class.java)
+                                    .putExtra(EXTRA_PRIERE, priere)
+                                    .putExtra(EXTRA_JOUER, true)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }.onFailure { e -> Log.e(TAG, "Adhan non démarré", e) }
+                    }
             }
         }
         AdhanScheduler.scheduleNext(context)
