@@ -37,11 +37,12 @@ const val EXTRA_PRIERE = "priere"
 object AdhanScheduler {
 
     fun nextAdhan(now: LocalDateTime): Pair<Prayer, LocalDateTime>? {
-        if (Config.ADHAN_PRIERES.isEmpty()) return null
+        val prieres = Reglages.prieresAdhan
+        if (prieres.isEmpty()) return null
         for (d in 0L..1L) {
             val date = now.toLocalDate().plusDays(d)
             PrayerTimes.forDate(date)
-                .filter { it.isPrayer && it.nameFr in Config.ADHAN_PRIERES }
+                .filter { it.isPrayer && it.nameFr in prieres }
                 .forEach { p ->
                     val at = date.atTime(p.time)
                     if (at.isAfter(now)) return p to at
@@ -51,9 +52,14 @@ object AdhanScheduler {
     }
 
     fun scheduleNext(context: Context) {
-        // +1 min : évite de reprogrammer la même prière si l'alarme sonne en avance
-        val (prayer, at) = nextAdhan(LocalDateTime.now().plusMinutes(1)) ?: return
+        Reglages.init(context)
+        val zone = Reglages.ville.zone
         val am = context.getSystemService(AlarmManager::class.java)
+        // +1 min : évite de reprogrammer la même prière si l'alarme sonne en avance
+        val (prayer, at) = nextAdhan(LocalDateTime.now(zone).plusMinutes(1)) ?: run {
+            annuler(context, am)
+            return
+        }
         val pi = PendingIntent.getBroadcast(
             context, 1,
             Intent(context, AdhanReceiver::class.java).putExtra(EXTRA_PRIERE, prayer.nameFr),
@@ -62,7 +68,7 @@ object AdhanScheduler {
         val show = PendingIntent.getActivity(
             context, 2, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
-        val millis = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val millis = at.atZone(zone).toInstant().toEpochMilli()
         runCatching {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(millis, show), pi)
@@ -73,6 +79,14 @@ object AdhanScheduler {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pi)
         }
         Log.i(TAG, "Prochain adhan : ${prayer.nameFr} à $at")
+    }
+
+    private fun annuler(context: Context, am: AlarmManager) {
+        val pi = PendingIntent.getBroadcast(
+            context, 1, Intent(context, AdhanReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (pi != null) am.cancel(pi)
     }
 
     fun start(context: Context, priere: String) {
@@ -108,18 +122,16 @@ class AdhanService : Service() {
         private const val CANAL = "adhan"
     }
 
-    private var player: MediaPlayer? = null
+    private var lecteur: LecteurAdhan? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private var volumeAvant = -1
-    private var tone: ToneGenerator? = null
-    private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Reglages.init(this)
         val priere = intent?.getStringExtra(EXTRA_PRIERE) ?: "Prière"
         demarrerPremierPlan(priere)
-        if (player != null) return START_NOT_STICKY // déjà en cours
+        if (lecteur?.enLecture == true) return START_NOT_STICKY // déjà en cours
         _enCours.value = true
         if (Config.ALLUMER_TV_POUR_ADHAN) allumerEcran()
         runCatching {
@@ -129,7 +141,9 @@ class AdhanService : Service() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             )
         }.onFailure { Log.w(TAG, "Écran adhan non affiché", it) }
-        jouer()
+        val l = LecteurAdhan(this)
+        lecteur = l
+        l.jouer(Reglages.fichierAdhan, Reglages.volumeAdhan) { stopSelf() }
         return START_NOT_STICKY
     }
 
@@ -149,7 +163,7 @@ class AdhanService : Service() {
         val notif = NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("Adhan — $priere")
-            .setContentText(Config.VILLE)
+            .setContentText(Reglages.ville.nom)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setFullScreenIntent(ecran, true)
@@ -170,70 +184,9 @@ class AdhanService : Service() {
         ).apply { acquire(10 * 60 * 1000L) }
     }.onFailure { Log.w(TAG, "Écran non allumé", it) }
 
-    private fun jouer() {
-        val am = getSystemService(AudioManager::class.java)
-        runCatching {
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            val actuel = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-            val min = (max * Config.VOLUME_MIN_ADHAN).roundToInt()
-            if (actuel < min) {
-                volumeAvant = actuel
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, min, 0)
-            }
-        }
-        val fichier = runCatching { assets.openFd("adhan.mp3") }.getOrNull()
-        val ok = runCatching {
-            val mp = MediaPlayer()
-            mp.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            // Ton adhan : app/src/main/assets/adhan.mp3 — sinon la sonnerie d'alarme
-            if (fichier != null) {
-                fichier.use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-            } else {
-                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    ?: Settings.System.DEFAULT_NOTIFICATION_URI
-                mp.setDataSource(this, uri)
-                mp.isLooping = false
-            }
-            mp.setOnCompletionListener { stopSelf() }
-            mp.setOnErrorListener { _, _, _ -> stopSelf(); true }
-            mp.prepare()
-            mp.start()
-            player = mp
-        }.onFailure { Log.w(TAG, "Fichier adhan non lu, sonnerie de secours", it) }.isSuccess
-        if (!ok) sonnerieSecours()
-    }
-
-    /** Si aucun son n'est disponible : 10 bips doux, toutes les 3 secondes. */
-    private fun sonnerieSecours() {
-        val tg = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
-            ?: run { stopSelf(); return }
-        tone = tg
-        var n = 0
-        handler.post(object : Runnable {
-            override fun run() {
-                if (n++ >= 10) { stopSelf(); return }
-                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 600)
-                handler.postDelayed(this, 3000)
-            }
-        })
-    }
-
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        runCatching { tone?.release() }
-        runCatching { player?.stop() }
-        player?.release()
-        player = null
-        if (volumeAvant >= 0) runCatching {
-            getSystemService(AudioManager::class.java)
-                .setStreamVolume(AudioManager.STREAM_MUSIC, volumeAvant, 0)
-        }
+        lecteur?.arreter()
+        lecteur = null
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         _enCours.value = false
         super.onDestroy()

@@ -53,6 +53,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onEnableHomeButton: () -> Unit,
     onTestAdhan: () -> Unit,
+    onReglages: () -> Unit,
+    onLive: () -> Unit,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -61,28 +63,32 @@ fun HomeScreen(
         }
     }
     val today = now.toLocalDate()
-    val prieres = remember(today) { PrayerTimes.forDate(today) }
-    val prochaine = remember(today, now.hour, now.minute) { PrayerTimes.next(now) }
+    // Les prières sont calculées à l'heure locale de la ville choisie
+    val version by Reglages.version.collectAsState()
+    val ville = remember(version) { Reglages.ville }
+    val nowVille = LocalDateTime.now(ville.zone)
+    val jourVille = nowVille.toLocalDate()
+    val prieres = remember(jourVille, version) { PrayerTimes.forDate(jourVille) }
+    val prochaine = remember(jourVille, nowVille.hour, nowVille.minute, version) { PrayerTimes.next(nowVille) }
 
     val firstTile = remember { FocusRequester() }
-    LaunchedEffect(apps.isNotEmpty()) {
-        if (apps.isNotEmpty()) {
-            delay(150)
-            runCatching { firstTile.requestFocus() }
-        }
+    LaunchedEffect(Unit) {
+        delay(300)
+        runCatching { firstTile.requestFocus() }
     }
 
     Box(Modifier.fillMaxSize()) {
         BackgroundSlideshow()
         Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
-            TopBar(now, prochaine)
+            TopBar(now, nowVille, ville, prochaine)
             Spacer(Modifier.height(10.dp))
             PrayerRow(prieres, prochaine)
             Spacer(Modifier.height(6.dp))
             val actions = buildList {
+                add("🛠  Réglages" to onReglages)
                 add((if (modeChoix) "✅  Terminer" else "✏  Choisir les applis") to onModeChoix)
-                add("⚙  Paramètres" to onOpenSettings)
                 add("🔊  Tester l'adhan" to onTestAdhan)
+                add("⚙  Paramètres TV" to onOpenSettings)
                 if (!homeButtonEnabled) add("🏠  Activer Home" to onEnableHomeButton)
             }
             if (modeChoix) {
@@ -99,11 +105,12 @@ fun HomeScreen(
                 modeChoix = modeChoix,
                 onLaunch = { if (modeChoix) onBasculer(it.packageName) else onLaunch(it) },
                 onLongPress = { onBasculer(it.packageName) },
+                onLive = onLive,
                 firstTile = firstTile,
             )
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth().height(150.dp)) {
-                DouaCard(now, prieres, Modifier.weight(1f).fillMaxHeight())
+                DouaCard(nowVille, prieres, Modifier.weight(1f).fillMaxHeight())
                 Spacer(Modifier.width(16.dp))
                 HadithCard(today, Modifier.weight(1f).fillMaxHeight())
             }
@@ -114,7 +121,7 @@ fun HomeScreen(
 // ---------------- En-tête : heure, dates, prochaine prière ----------------
 
 @Composable
-private fun TopBar(now: LocalDateTime, prochaine: NextPrayer) {
+private fun TopBar(now: LocalDateTime, nowVille: LocalDateTime, ville: Ville, prochaine: NextPrayer) {
     val today = now.toLocalDate()
     val hijri = remember(today) { Hijri.of(today) }
     val evenement = remember(today) { Hijri.nextEvents(today, 1).firstOrNull() }
@@ -129,13 +136,15 @@ private fun TopBar(now: LocalDateTime, prochaine: NextPrayer) {
         }
         Spacer(Modifier.weight(1f))
         Column(horizontalAlignment = Alignment.End) {
-            Text("Prochaine prière · ${Config.VILLE}", color = Blanc.copy(alpha = 0.7f), fontSize = 13.sp)
+            val horsFuseau = ville.zone.rules.getOffset(java.time.Instant.now()) !=
+                java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now())
+            Text("Prochaine prière · ${ville.nom}" + if (horsFuseau) " (heure locale)" else "", color = Blanc.copy(alpha = 0.7f), fontSize = 13.sp)
             Text(
                 "${prochaine.prayer.nameFr}  ${prochaine.at.format(HHMM)}",
                 color = Or, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
             )
-            val adhan = if (prochaine.prayer.nameFr in Config.ADHAN_PRIERES) "  ·  🔊 adhan" else ""
-            Text(compteARebours(now, prochaine.at) + adhan, color = Blanc, fontSize = 15.sp)
+            val adhan = if (prochaine.prayer.nameFr in Reglages.prieresAdhan) "  ·  🔊 adhan" else ""
+            Text(compteARebours(nowVille, prochaine.at) + adhan, color = Blanc, fontSize = 15.sp)
             evenement?.let { (nom, jours) ->
                 Text(
                     if (jours == 0L) "$nom : aujourd'hui" else "$nom dans $jours jours",
@@ -190,12 +199,31 @@ private fun AppsRow(
     modeChoix: Boolean,
     onLaunch: (TvApp) -> Unit,
     onLongPress: (TvApp) -> Unit,
+    onLive: () -> Unit,
     firstTile: FocusRequester,
 ) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
     ) {
+        item(key = "live") {
+            Card(
+                onClick = onLive,
+                modifier = Modifier.width(160.dp).aspectRatio(16f / 9f).focusRequester(firstTile),
+                scale = CardDefaults.scale(focusedScale = 1.12f),
+                border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Or))),
+                colors = CardDefaults.colors(containerColor = Color(0xE6101010)),
+            ) {
+                Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("🕋", fontSize = 26.sp)
+                    Text("La Mecque en direct", color = Or, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
         itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
             AppTile(
                 app = app,
@@ -205,7 +233,6 @@ private fun AppsRow(
                 onLongClick = { onLongPress(app) },
                 modifier = Modifier
                     .width(160.dp)
-                    .then(if (index == 0) Modifier.focusRequester(firstTile) else Modifier),
             )
         }
         items(actions.size) { i ->

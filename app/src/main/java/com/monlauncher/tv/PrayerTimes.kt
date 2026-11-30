@@ -15,13 +15,18 @@ data class NextPrayer(val prayer: Prayer, val at: LocalDateTime)
  */
 object PrayerTimes {
 
+    /** Heure actuelle dans le fuseau de la ville choisie. */
+    fun maintenant(ville: Ville = Reglages.ville): LocalDateTime = LocalDateTime.now(ville.zone)
+
+    /** Heures de prière (heure locale de la ville). */
     fun forDate(
         date: LocalDate,
-        lat: Double = Config.LATITUDE,
-        lon: Double = Config.LONGITUDE,
-        method: Methode = Config.METHODE,
-        zone: ZoneId = ZoneId.systemDefault(),
+        ville: Ville = Reglages.ville,
+        method: Methode = Reglages.methode,
     ): List<Prayer> {
+        val lat = ville.lat
+        val lon = ville.lon
+        val zone: ZoneId = ville.zone
         val tz = zone.rules.getOffset(date.atTime(12, 0)).totalSeconds / 3600.0
         val jd = julian(date) - lon / (15.0 * 24.0)
 
@@ -70,7 +75,7 @@ object PrayerTimes {
     }
 
     /** Prochaine prière (aujourd'hui, sinon Fajr de demain). */
-    fun next(now: LocalDateTime): NextPrayer {
+    fun next(now: LocalDateTime = maintenant()): NextPrayer {
         val today = now.toLocalDate()
         forDate(today).firstOrNull { it.isPrayer && it.time.isAfter(now.toLocalTime()) }
             ?.let { return NextPrayer(it, today.atTime(it.time)) }

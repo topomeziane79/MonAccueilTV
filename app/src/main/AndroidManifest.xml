@@ -27,6 +27,7 @@
     </queries>
 
     <application
+        android:name=".MonAccueilApp"
         android:label="@string/app_name"
         android:icon="@drawable/ic_launcher"
         android:banner="@drawable/banner"
@@ -49,6 +50,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ReglagesActivity"
+            android:exported="true"
+            android:label="Réglages" />
 
         <!-- Adhan -->
         <activity

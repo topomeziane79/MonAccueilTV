@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Reglages.init(this)
 
         // Si l'appli plante, on garde l'erreur pour l'afficher au prochain lancement
         val precedent = Thread.getDefaultUncaughtExceptionHandler()
@@ -78,6 +79,10 @@ class MainActivity : ComponentActivity() {
                         onLaunch = ::launch,
                         onOpenSettings = { open(Intent(Settings.ACTION_SETTINGS)) },
                         onEnableHomeButton = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        onReglages = { open(Intent(this@MainActivity, ReglagesActivity::class.java)) },
+                        onLive = {
+                            lifecycleScope.launch { LiveMecque.ouvrir(this@MainActivity, LiveMecque.videoId()) }
+                        },
                         onTestAdhan = {
                             runCatching { AdhanScheduler.start(this@MainActivity, "Test") }
                                 .onFailure { Toast.makeText(this@MainActivity, "Adhan impossible", Toast.LENGTH_SHORT).show() }

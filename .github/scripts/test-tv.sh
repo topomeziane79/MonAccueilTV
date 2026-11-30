@@ -7,6 +7,14 @@ sleep 60
 adb exec-out screencap -p > test-output/accueil.png
 if adb shell pidof com.monlauncher.tv; then echo "RESULTAT ACCUEIL: APP EN VIE"; else echo "RESULTAT ACCUEIL: APP MORTE"; fi
 
+echo "== Écran Réglages =="
+adb shell am start -n com.monlauncher.tv/.ReglagesActivity
+sleep 8
+adb exec-out screencap -p > test-output/reglages.png
+if adb shell pidof com.monlauncher.tv; then echo "RESULTAT REGLAGES: OK"; else echo "RESULTAT REGLAGES: APP MORTE"; fi
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+
 echo "== Test adhan avec la TV en veille =="
 adb shell input keyevent KEYCODE_SLEEP
 sleep 5
@@ -14,6 +22,7 @@ adb shell dumpsys power | grep -m1 mWakefulness= | sed 's/^/AVANT: /'
 adb shell am broadcast -n com.monlauncher.tv/.AdhanReceiver --es priere Test
 sleep 8
 adb shell dumpsys power | grep -m1 mWakefulness= | sed 's/^/APRES: /'
+sleep 20
 adb exec-out screencap -p > test-output/adhan.png
 adb shell dumpsys activity services com.monlauncher.tv | grep -m1 AdhanService && echo "RESULTAT ADHAN: SERVICE EN COURS" || echo "RESULTAT ADHAN: SERVICE ABSENT"
 adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" | sed 's/^/ECRAN: /'
