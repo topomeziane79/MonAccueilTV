@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Mon Accueil</string>
+    <string name="service_label">Mon Accueil – bouton Home</string>
+    <string name="service_description">Affiche Mon Accueil à la place de l\'accueil Google TV quand tu appuies sur Home.</string>
+</resources>

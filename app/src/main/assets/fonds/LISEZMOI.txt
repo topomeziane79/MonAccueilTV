@@ -1,0 +1,2 @@
+Mets ici tes photos d'Algérie (.jpg, .png ou .webp).
+Elles défilent en fond d'écran, une par minute (réglable dans Config.kt).
