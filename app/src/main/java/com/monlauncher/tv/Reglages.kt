@@ -90,10 +90,10 @@ object Reglages {
         get() = prefs?.getStringSet("prieres_adhan", null)?.toSet() ?: Config.ADHAN_PRIERES
         set(v) = edit { putStringSet("prieres_adhan", HashSet(v)) }
 
-    /** Afficher le direct de La Mecque pendant l'adhan */
+    /** Ouvrir automatiquement le direct de La Mecque à la fin de l'adhan */
     var liveMecque: Boolean
-        get() = prefs?.getBoolean("live", true) ?: true
-        set(v) = edit { putBoolean("live", v) }
+        get() = prefs?.getBoolean("live_apres", false) ?: false
+        set(v) = edit { putBoolean("live_apres", v) }
 }
 
 class MonAccueilApp : Application() {

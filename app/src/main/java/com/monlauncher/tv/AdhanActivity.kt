@@ -28,7 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.tv.material3.Border
 import androidx.tv.material3.Button
+import androidx.tv.material3.Card
+import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
@@ -43,6 +46,7 @@ class AdhanActivity : ComponentActivity() {
     private var priere by mutableStateOf("Prière")
     private var lecteurLocal: LecteurAdhan? = null
     private var joueLocal by mutableStateOf(false)
+    private var arretParUtilisateur = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +74,12 @@ class AdhanActivity : ComponentActivity() {
                 LaunchedEffect(enCours) {
                     if (!enCours) {
                         delay(1500)
-                        if (!AdhanService.enCours.value && !joueLocal) finish()
+                        if (!AdhanService.enCours.value && !joueLocal) {
+                            if (Reglages.liveMecque && !arretParUtilisateur) {
+                                LiveMecque.ouvrir(this@AdhanActivity, LiveMecque.videoId())
+                            }
+                            finish()
+                        }
                     }
                 }
                 BackHandler { arreter() }
@@ -115,6 +124,7 @@ class AdhanActivity : ComponentActivity() {
     }
 
     private fun arreter() {
+        arretParUtilisateur = true
         lecteurLocal?.arreter()
         joueLocal = false
         stopService(Intent(this, AdhanService::class.java))
@@ -149,7 +159,7 @@ private fun EcranAdhan(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                Modifier.weight(if (afficherLive) 0.42f else 1f),
+                Modifier.weight(0.42f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text("الأذان", color = or, fontSize = 64.sp, fontWeight = FontWeight.Bold)
@@ -163,96 +173,32 @@ private fun EcranAdhan(
                 Button(onClick = onArreter, modifier = Modifier.focusRequester(focus)) {
                     Text("Arrêter l'adhan")
                 }
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(onClick = { videoId?.let(onOuvrirLive) }) {
-                    Text("🕋 Ouvrir le direct en grand")
-                }
             }
-            if (afficherLive) {
-                Spacer(Modifier.width(24.dp))
-                Box(
-                    Modifier
-                        .weight(0.58f)
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color.Black),
-                    contentAlignment = Alignment.Center,
+            Spacer(Modifier.width(24.dp))
+            Card(
+                onClick = { videoId?.let(onOuvrirLive) },
+                modifier = Modifier.weight(0.58f).aspectRatio(16f / 9f),
+                scale = CardDefaults.scale(focusedScale = 1.04f),
+                border = CardDefaults.border(
+                    focusedBorder = Border(androidx.compose.foundation.BorderStroke(3.dp, or))
+                ),
+                colors = CardDefaults.colors(containerColor = Color(0xCC000000)),
+            ) {
+                Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    val id = videoId
-                    if (id == null) {
-                        Text("Chargement du direct de La Mecque…", color = Color.White.copy(alpha = 0.7f))
-                    } else {
-                        FenetreLive(id)
-                    }
+                    Text("🕋", fontSize = 56.sp)
+                    Text("La Mecque en direct", color = or, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (afficherLive) "S'ouvrira à la fin de l'adhan — ou appuie ici"
+                        else "Appuie ici pour regarder",
+                        color = Color.White.copy(alpha = 0.75f), fontSize = 15.sp,
+                    )
                 }
             }
         }
     }
 }
 
-/** Le direct de La Mecque, sans le son (l'adhan reste au premier plan). */
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
-@Composable
-private fun FenetreLive(videoId: String) {
-    var bloque by remember { mutableStateOf(false) }
-    if (bloque) {
-        Text(
-            "Le direct ne peut pas s'afficher dans cette fenêtre.\nAppuie sur « Ouvrir le direct en grand ».",
-            color = Color.White.copy(alpha = 0.8f),
-            fontSize = 16.sp,
-            modifier = Modifier.padding(24.dp),
-        )
-        return
-    }
-    AndroidView(
-        modifier = Modifier.fillMaxSize(),
-        factory = { ctx: Context ->
-            WebView(ctx).apply {
-                setBackgroundColor(AndroidColor.BLACK)
-                isFocusable = false
-                isFocusableInTouchMode = false
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                webViewClient = WebViewClient()
-                webChromeClient = object : WebChromeClient() {
-                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                        android.util.Log.i("MonAccueil", "Live: ${m.message()}")
-                        return true
-                    }
-                }
-                addJavascriptInterface(object {
-                    @android.webkit.JavascriptInterface
-                    fun erreur(code: Int) {
-                        android.util.Log.w("MonAccueil", "Live: erreur YouTube $code")
-                        post { bloque = true }
-                    }
-                }, "Android")
-                val html = """
-                    <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-                    <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
-                    #p{width:100%;height:100%}</style></head>
-                    <body><div id="p"></div>
-                    <script src="https://www.youtube.com/iframe_api"></script>
-                    <script>
-                    function onYouTubeIframeAPIReady() {
-                      new YT.Player('p', {
-                        width: '100%', height: '100%', videoId: '$videoId',
-                        playerVars: {autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0},
-                        events: {
-                          onReady: function(e) { console.log('pret'); e.target.mute(); e.target.playVideo(); },
-                          onStateChange: function(e) { console.log('etat ' + e.data); },
-                          onError: function(e) { console.log('erreur ' + e.data); Android.erreur(e.data); }
-                        }
-                      });
-                    }
-                    </script></body></html>
-                """.trimIndent()
-                loadDataWithBaseURL(
-                    "https://topomeziane79.github.io/", html, "text/html", "utf-8", null,
-                )
-            }
-        },
-        onRelease = { it.destroy() },
-    )
-}

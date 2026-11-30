@@ -172,9 +172,9 @@ class ReglagesActivity : ComponentActivity() {
                     }
 
                     item {
-                        Section("Direct de La Mecque pendant l'adhan") {
+                        Section("Ouvrir le direct de La Mecque à la fin de l'adhan") {
                             Choix(
-                                options = listOf("oui" to "Oui, l'afficher", "non" to "Non"),
+                                options = listOf("oui" to "Oui", "non" to "Non"),
                                 choisi = { (it == "oui") == live },
                                 onChoix = { live = it == "oui"; Reglages.liveMecque = live },
                             )
