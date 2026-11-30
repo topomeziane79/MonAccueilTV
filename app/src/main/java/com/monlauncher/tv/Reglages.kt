@@ -78,7 +78,7 @@ object Reglages {
         else runCatching { Methode.valueOf(choixMethode) }.getOrDefault(ville.methode)
 
     var fichierAdhan: String
-        get() = prefs?.getString("adhan", null) ?: "adhan.mp3"
+        get() = prefs?.getString("adhan", null) ?: "adhans/Adhan 1.mp3"
         set(v) = edit { putString("adhan", v) }
 
     /** Volume de l'adhan en % */
