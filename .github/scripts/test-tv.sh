@@ -12,6 +12,15 @@ adb shell am start -n com.monlauncher.tv/.ReglagesActivity
 sleep 8
 adb exec-out screencap -p > test-output/reglages.png
 if adb shell pidof com.monlauncher.tv; then echo "RESULTAT REGLAGES: OK"; else echo "RESULTAT REGLAGES: APP MORTE"; fi
+echo "== Adhan avec la fenêtre du direct (télé allumée) =="
+adb shell am start -n com.monlauncher.tv/.MainActivity
+sleep 4
+adb shell am broadcast -n com.monlauncher.tv/.AdhanReceiver --es priere Test
+sleep 30
+adb exec-out screencap -p > test-output/adhan-live.png
+adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" | sed 's/^/ECRAN LIVE: /'
+adb shell input keyevent KEYCODE_BACK
+sleep 3
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 
