@@ -5,8 +5,15 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 33]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -28,14 +35,23 @@ jobs:
       - name: Lancer l'appli sur une TV Android virtuelle
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: android-tv
           arch: x86
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash .github/scripts/test-tv.sh
-      - uses: actions/upload-artifact@v4
+      - name: Enregistrer les résultats dans la branche resultats-tests
         if: always()
-        with:
-          name: resultats-test
-          path: test-output/
+        run: |
+          mkdir -p /tmp/res && cp -r test-output/* /tmp/res/ || true
+          git config user.name "test-bot"
+          git config user.email "test-bot@users.noreply.github.com"
+          git fetch origin resultats-tests || true
+          git checkout -B resultats-tests origin/resultats-tests 2>/dev/null || git checkout --orphan resultats-tests
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          rm -rf api-${{ matrix.api }} && mkdir -p api-${{ matrix.api }}
+          cp -r /tmp/res/* api-${{ matrix.api }}/ || true
+          git add api-${{ matrix.api }}
+          git commit -m "Résultats test API ${{ matrix.api }}" || true
+          for i in 1 2 3; do git pull --rebase origin resultats-tests 2>/dev/null; git push origin resultats-tests && break; sleep 5; done

@@ -22,7 +22,7 @@ object Config {
     const val AJUSTEMENT_HIJRI = 0
 
     // Durée d'affichage de chaque photo de fond
-    const val DUREE_FOND_SECONDES = 60
+    const val DUREE_FOND_SECONDES = 300 // 5 minutes
 
     // Durée d'affichage de chaque dou'a
     const val DUREE_DOUA_SECONDES = 15

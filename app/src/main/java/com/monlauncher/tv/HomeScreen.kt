@@ -68,16 +68,6 @@ fun HomeScreen(
 
     Box(Modifier.fillMaxSize()) {
         BackgroundSlideshow()
-        // Voile sombre pour que le texte reste lisible sur les photos
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.65f),
-                    0.45f to Color.Black.copy(alpha = 0.2f),
-                    1f to Color.Black.copy(alpha = 0.8f),
-                )
-            )
-        )
         Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
             TopBar(now, prochaine, homeButtonEnabled, onOpenSettings, onEnableHomeButton)
             Spacer(Modifier.height(10.dp))

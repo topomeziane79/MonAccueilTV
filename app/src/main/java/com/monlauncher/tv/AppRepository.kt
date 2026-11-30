@@ -2,6 +2,8 @@ package com.monlauncher.tv
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ResolveInfo
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -16,14 +18,24 @@ data class TvApp(
 
 object AppRepository {
 
-    /** Liste toutes les applis TV installées, triées par nom. */
+    /**
+     * Toutes les applis installées qu'on peut ouvrir :
+     * d'abord les applis TV, puis les applis « téléphone » installées en plus.
+     */
     fun loadApps(context: Context): List<TvApp> {
         val pm = context.packageManager
-        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        fun query(category: String): List<Pair<ResolveInfo, String>> =
+            runCatching {
+                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
+                    .map { it to category }
+            }.getOrDefault(emptyList())
 
-        return pm.queryIntentActivities(query, 0)
-            .filter { it.activityInfo.packageName != context.packageName }
-            .mapNotNull { info ->
+        val resolved = query(Intent.CATEGORY_LEANBACK_LAUNCHER) + query(Intent.CATEGORY_LAUNCHER)
+
+        val apps = resolved
+            .filter { (info, _) -> info.activityInfo.packageName != context.packageName }
+            .distinctBy { (info, _) -> info.activityInfo.packageName }
+            .mapNotNull { (info, category) ->
                 runCatching {
                     val ai = info.activityInfo
                     val banner = ai.loadBanner(pm) ?: ai.applicationInfo.loadBanner(pm)
@@ -38,13 +50,15 @@ object AppRepository {
                         image = image,
                         isBanner = banner != null,
                         launchIntent = Intent(Intent.ACTION_MAIN)
-                            .addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+                            .addCategory(category)
                             .setClassName(ai.packageName, ai.name)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
-                }.getOrNull()
+                }.onFailure { Log.w("MonAccueil", "Appli ignorée", it) }.getOrNull()
             }
-            .distinctBy { it.packageName }
             .sortedBy { it.label.lowercase() }
+
+        Log.i("MonAccueil", "Applis trouvées : ${apps.size}")
+        return apps
     }
 }
