@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,6 +48,7 @@ fun HomeScreen(
     onLaunch: (TvApp) -> Unit,
     onOpenSettings: () -> Unit,
     onEnableHomeButton: () -> Unit,
+    onTestAdhan: () -> Unit,
 ) {
     val now by produceState(LocalDateTime.now()) {
         while (true) {
@@ -69,11 +71,16 @@ fun HomeScreen(
     Box(Modifier.fillMaxSize()) {
         BackgroundSlideshow()
         Column(Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 24.dp)) {
-            TopBar(now, prochaine, homeButtonEnabled, onOpenSettings, onEnableHomeButton)
+            TopBar(now, prochaine)
             Spacer(Modifier.height(10.dp))
             PrayerRow(prieres, prochaine)
             Spacer(Modifier.height(6.dp))
-            AppsRow(apps, onLaunch, firstTile)
+            val actions = buildList {
+                add("⚙  Paramètres" to onOpenSettings)
+                add("🔊  Tester l'adhan" to onTestAdhan)
+                if (!homeButtonEnabled) add("🏠  Activer Home" to onEnableHomeButton)
+            }
+            AppsRow(apps, actions, onLaunch, firstTile)
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth().height(150.dp)) {
                 DouaCard(now, prieres, Modifier.weight(1f).fillMaxHeight())
@@ -87,13 +94,7 @@ fun HomeScreen(
 // ---------------- En-tête : heure, dates, prochaine prière ----------------
 
 @Composable
-private fun TopBar(
-    now: LocalDateTime,
-    prochaine: NextPrayer,
-    homeButtonEnabled: Boolean,
-    onOpenSettings: () -> Unit,
-    onEnableHomeButton: () -> Unit,
-) {
+private fun TopBar(now: LocalDateTime, prochaine: NextPrayer) {
     val today = now.toLocalDate()
     val hijri = remember(today) { Hijri.of(today) }
     val evenement = remember(today) { Hijri.nextEvents(today, 1).firstOrNull() }
@@ -113,19 +114,13 @@ private fun TopBar(
                 "${prochaine.prayer.nameFr}  ${prochaine.at.format(HHMM)}",
                 color = Or, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
             )
-            Text(compteARebours(now, prochaine.at), color = Blanc, fontSize = 15.sp)
+            val adhan = if (prochaine.prayer.nameFr in Config.ADHAN_PRIERES) "  ·  🔊 adhan" else ""
+            Text(compteARebours(now, prochaine.at) + adhan, color = Blanc, fontSize = 15.sp)
             evenement?.let { (nom, jours) ->
                 Text(
                     if (jours == 0L) "$nom : aujourd'hui" else "$nom dans $jours jours",
                     color = Blanc.copy(alpha = 0.7f), fontSize = 13.sp,
                 )
-            }
-        }
-        Spacer(Modifier.width(24.dp))
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onOpenSettings) { Text("Paramètres") }
-            if (!homeButtonEnabled) {
-                OutlinedButton(onClick = onEnableHomeButton) { Text("Activer Home") }
             }
         }
     }
@@ -168,7 +163,12 @@ private fun PrayerRow(prieres: List<Prayer>, prochaine: NextPrayer) {
 // ---------------- Applications ----------------
 
 @Composable
-private fun AppsRow(apps: List<TvApp>, onLaunch: (TvApp) -> Unit, firstTile: FocusRequester) {
+private fun AppsRow(
+    apps: List<TvApp>,
+    actions: List<Pair<String, () -> Unit>>,
+    onLaunch: (TvApp) -> Unit,
+    firstTile: FocusRequester,
+) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
@@ -181,6 +181,20 @@ private fun AppsRow(apps: List<TvApp>, onLaunch: (TvApp) -> Unit, firstTile: Foc
                     .width(160.dp)
                     .then(if (index == 0) Modifier.focusRequester(firstTile) else Modifier),
             )
+        }
+        items(actions.size) { i ->
+            val (titre, action) = actions[i]
+            Card(
+                onClick = action,
+                modifier = Modifier.width(160.dp).aspectRatio(16f / 9f),
+                scale = CardDefaults.scale(focusedScale = 1.12f),
+                border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Or))),
+                colors = CardDefaults.colors(containerColor = Color(0xCC00452A)),
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(titre, color = Blanc, fontSize = 14.sp)
+                }
+            }
         }
     }
 }

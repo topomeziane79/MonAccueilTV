@@ -64,6 +64,10 @@ class MainActivity : ComponentActivity() {
                         onLaunch = ::launch,
                         onOpenSettings = { open(Intent(Settings.ACTION_SETTINGS)) },
                         onEnableHomeButton = { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        onTestAdhan = {
+                            runCatching { AdhanScheduler.start(this@MainActivity, "Test") }
+                                .onFailure { Toast.makeText(this@MainActivity, "Adhan impossible", Toast.LENGTH_SHORT).show() }
+                        },
                     )
                 }
             }
@@ -73,6 +77,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         homeButtonEnabled = HomeOverrideService.isEnabled(this)
+        runCatching { AdhanScheduler.scheduleNext(this) }
         lifecycleScope.launch {
             apps = withContext(Dispatchers.Default) {
                 runCatching { AppRepository.loadApps(this@MainActivity) }.getOrDefault(emptyList())

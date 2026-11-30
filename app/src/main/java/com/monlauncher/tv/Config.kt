@@ -5,9 +5,9 @@ package com.monlauncher.tv
  */
 object Config {
     // Ville utilisée pour les heures de prière
-    const val VILLE = "Montréal"
-    const val LATITUDE = 45.5017
-    const val LONGITUDE = -73.5673
+    const val VILLE = "Repentigny"
+    const val LATITUDE = 45.7422
+    const val LONGITUDE = -73.4500
 
     // Méthode de calcul (voir la liste plus bas). Compare avec ta mosquée.
     val METHODE = Methode.ISNA
@@ -20,6 +20,16 @@ object Config {
 
     // Décale le calendrier hégirien si l'observation locale diffère (-1, 0 ou +1)
     const val AJUSTEMENT_HIJRI = 0
+
+    // ===== Adhan =====
+    // Prières où l'adhan est joué (Fajr retiré). Ajoute "Fajr" pour l'activer aussi.
+    val ADHAN_PRIERES = setOf("Dhohr", "Asr", "Maghrib", "Icha")
+
+    // Allumer l'écran de la télé (si elle est en veille) pour l'adhan
+    const val ALLUMER_TV_POUR_ADHAN = true
+
+    // Volume minimum pendant l'adhan (0.5 = 50 %). Le volume d'avant est remis après.
+    const val VOLUME_MIN_ADHAN = 0.5f
 
     // Durée d'affichage de chaque photo de fond
     const val DUREE_FOND_SECONDES = 300 // 5 minutes
