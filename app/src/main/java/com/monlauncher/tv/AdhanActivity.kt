@@ -191,9 +191,19 @@ private fun EcranAdhan(
 }
 
 /** Le direct de La Mecque, sans le son (l'adhan reste au premier plan). */
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
 private fun FenetreLive(videoId: String) {
+    var bloque by remember { mutableStateOf(false) }
+    if (bloque) {
+        Text(
+            "Le direct ne peut pas s'afficher dans cette fenêtre.\nAppuie sur « Ouvrir le direct en grand ».",
+            color = Color.White.copy(alpha = 0.8f),
+            fontSize = 16.sp,
+            modifier = Modifier.padding(24.dp),
+        )
+        return
+    }
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { ctx: Context ->
@@ -204,16 +214,39 @@ private fun FenetreLive(videoId: String) {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
-                webChromeClient = WebChromeClient()
                 webViewClient = WebViewClient()
+                webChromeClient = object : WebChromeClient() {
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                        android.util.Log.i("MonAccueil", "Live: ${m.message()}")
+                        return true
+                    }
+                }
+                addJavascriptInterface(object {
+                    @android.webkit.JavascriptInterface
+                    fun erreur(code: Int) {
+                        android.util.Log.w("MonAccueil", "Live: erreur YouTube $code")
+                        post { bloque = true }
+                    }
+                }, "Android")
                 val html = """
                     <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
                     <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
-                    iframe{border:0;width:100%;height:100%}</style></head>
-                    <body><iframe src="${LiveMecque.urlEmbed(videoId)}"
-                      allow="autoplay; encrypted-media; picture-in-picture"
-                      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-                    </body></html>
+                    #p{width:100%;height:100%}</style></head>
+                    <body><div id="p"></div>
+                    <script src="https://www.youtube.com/iframe_api"></script>
+                    <script>
+                    function onYouTubeIframeAPIReady() {
+                      new YT.Player('p', {
+                        width: '100%', height: '100%', videoId: '$videoId',
+                        playerVars: {autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0},
+                        events: {
+                          onReady: function(e) { console.log('pret'); e.target.mute(); e.target.playVideo(); },
+                          onStateChange: function(e) { console.log('etat ' + e.data); },
+                          onError: function(e) { console.log('erreur ' + e.data); Android.erreur(e.data); }
+                        }
+                      });
+                    }
+                    </script></body></html>
                 """.trimIndent()
                 loadDataWithBaseURL(
                     "https://topomeziane79.github.io/", html, "text/html", "utf-8", null,
