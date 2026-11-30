@@ -34,6 +34,15 @@ class MainActivity : ComponentActivity() {
     private var apps by mutableStateOf(emptyList<TvApp>())
     private var homeButtonEnabled by mutableStateOf(false)
     private var dernierCrash by mutableStateOf<String?>(null)
+    private var masquees by mutableStateOf(emptySet<String>())
+    private var modeChoix by mutableStateOf(false)
+
+    private val prefs by lazy { getSharedPreferences("reglages", MODE_PRIVATE) }
+
+    private fun basculer(pkg: String) {
+        masquees = if (pkg in masquees) masquees - pkg else masquees + pkg
+        prefs.edit().putStringSet("applis_masquees", masquees).apply()
+    }
 
     private val crashFile by lazy { File(filesDir, "dernier_crash.txt") }
 
@@ -47,10 +56,11 @@ class MainActivity : ComponentActivity() {
             precedent?.uncaughtException(thread, e)
         }
         dernierCrash = crashFile.takeIf { it.exists() }?.readText()
+        masquees = prefs.getStringSet("applis_masquees", emptySet())?.toSet() ?: emptySet()
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                BackHandler(enabled = true) {}
+                BackHandler(enabled = true) { modeChoix = false }
                 val crash = dernierCrash
                 if (crash != null) {
                     EcranErreur(crash) {
@@ -60,6 +70,10 @@ class MainActivity : ComponentActivity() {
                 } else {
                     HomeScreen(
                         apps = apps,
+                        masquees = masquees,
+                        modeChoix = modeChoix,
+                        onBasculer = ::basculer,
+                        onModeChoix = { modeChoix = !modeChoix },
                         homeButtonEnabled = homeButtonEnabled,
                         onLaunch = ::launch,
                         onOpenSettings = { open(Intent(Settings.ACTION_SETTINGS)) },

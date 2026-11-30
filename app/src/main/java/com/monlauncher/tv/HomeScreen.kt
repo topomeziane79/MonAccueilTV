@@ -44,6 +44,10 @@ private val HHMM = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun HomeScreen(
     apps: List<TvApp>,
+    masquees: Set<String>,
+    modeChoix: Boolean,
+    onBasculer: (String) -> Unit,
+    onModeChoix: () -> Unit,
     homeButtonEnabled: Boolean,
     onLaunch: (TvApp) -> Unit,
     onOpenSettings: () -> Unit,
@@ -76,11 +80,27 @@ fun HomeScreen(
             PrayerRow(prieres, prochaine)
             Spacer(Modifier.height(6.dp))
             val actions = buildList {
+                add((if (modeChoix) "✅  Terminer" else "✏  Choisir les applis") to onModeChoix)
                 add("⚙  Paramètres" to onOpenSettings)
                 add("🔊  Tester l'adhan" to onTestAdhan)
                 if (!homeButtonEnabled) add("🏠  Activer Home" to onEnableHomeButton)
             }
-            AppsRow(apps, actions, onLaunch, firstTile)
+            if (modeChoix) {
+                Text(
+                    "Clique sur une appli pour l'afficher ou la masquer, puis sur « Terminer ».",
+                    color = Or, fontSize = 13.sp,
+                )
+            }
+            val visibles = if (modeChoix) apps else apps.filter { it.packageName !in masquees }
+            AppsRow(
+                apps = visibles,
+                actions = actions,
+                masquees = masquees,
+                modeChoix = modeChoix,
+                onLaunch = { if (modeChoix) onBasculer(it.packageName) else onLaunch(it) },
+                onLongPress = { onBasculer(it.packageName) },
+                firstTile = firstTile,
+            )
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth().height(150.dp)) {
                 DouaCard(now, prieres, Modifier.weight(1f).fillMaxHeight())
@@ -166,7 +186,10 @@ private fun PrayerRow(prieres: List<Prayer>, prochaine: NextPrayer) {
 private fun AppsRow(
     apps: List<TvApp>,
     actions: List<Pair<String, () -> Unit>>,
+    masquees: Set<String>,
+    modeChoix: Boolean,
     onLaunch: (TvApp) -> Unit,
+    onLongPress: (TvApp) -> Unit,
     firstTile: FocusRequester,
 ) {
     LazyRow(
@@ -176,7 +199,10 @@ private fun AppsRow(
         itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
             AppTile(
                 app = app,
+                masquee = modeChoix && app.packageName in masquees,
+                modeChoix = modeChoix,
                 onClick = { onLaunch(app) },
+                onLongClick = { onLongPress(app) },
                 modifier = Modifier
                     .width(160.dp)
                     .then(if (index == 0) Modifier.focusRequester(firstTile) else Modifier),
@@ -200,14 +226,23 @@ private fun AppsRow(
 }
 
 @Composable
-private fun AppTile(app: TvApp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AppTile(
+    app: TvApp,
+    masquee: Boolean,
+    modeChoix: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = modifier.aspectRatio(16f / 9f),
         scale = CardDefaults.scale(focusedScale = 1.12f),
         border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Or))),
         colors = CardDefaults.colors(containerColor = Color(0xCC1C2A22)),
     ) {
+      Box(Modifier.fillMaxSize()) {
         if (app.isBanner) {
             Image(app.image, app.label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
@@ -221,6 +256,20 @@ private fun AppTile(app: TvApp, onClick: () -> Unit, modifier: Modifier = Modifi
                 Text(app.label, color = Blanc, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (modeChoix) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(if (masquee) Color.Black.copy(alpha = 0.7f) else Color.Transparent)
+            )
+            Text(
+                if (masquee) "✗ Masquée" else "✓",
+                color = if (masquee) Color(0xFFFF8A80) else Or,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            )
+        }
+      }
     }
 }
 
