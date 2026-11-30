@@ -13,6 +13,9 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -108,6 +111,8 @@ class AdhanService : Service() {
     private var player: MediaPlayer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var volumeAvant = -1
+    private var tone: ToneGenerator? = null
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -177,7 +182,8 @@ class AdhanService : Service() {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, min, 0)
             }
         }
-        runCatching {
+        val fichier = runCatching { assets.openFd("adhan.mp3") }.getOrNull()
+        val ok = runCatching {
             val mp = MediaPlayer()
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -186,26 +192,41 @@ class AdhanService : Service() {
                     .build()
             )
             // Ton adhan : app/src/main/assets/adhan.mp3 — sinon la sonnerie d'alarme
-            val fichier = runCatching { assets.openFd("adhan.mp3") }.getOrNull()
             if (fichier != null) {
                 fichier.use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             } else {
                 val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                     ?: Settings.System.DEFAULT_NOTIFICATION_URI
                 mp.setDataSource(this, uri)
+                mp.isLooping = false
             }
             mp.setOnCompletionListener { stopSelf() }
             mp.setOnErrorListener { _, _, _ -> stopSelf(); true }
             mp.prepare()
             mp.start()
             player = mp
-        }.onFailure {
-            Log.e(TAG, "Adhan non joué", it)
-            stopSelf()
-        }
+        }.onFailure { Log.w(TAG, "Fichier adhan non lu, sonnerie de secours", it) }.isSuccess
+        if (!ok) sonnerieSecours()
+    }
+
+    /** Si aucun son n'est disponible : 10 bips doux, toutes les 3 secondes. */
+    private fun sonnerieSecours() {
+        val tg = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
+            ?: run { stopSelf(); return }
+        tone = tg
+        var n = 0
+        handler.post(object : Runnable {
+            override fun run() {
+                if (n++ >= 10) { stopSelf(); return }
+                tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 600)
+                handler.postDelayed(this, 3000)
+            }
+        })
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        runCatching { tone?.release() }
         runCatching { player?.stop() }
         player?.release()
         player = null

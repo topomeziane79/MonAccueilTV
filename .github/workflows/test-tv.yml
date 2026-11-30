@@ -41,17 +41,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash .github/scripts/test-tv.sh
-      - name: Enregistrer les résultats dans la branche resultats-tests
+      - name: Enregistrer les résultats dans une branche
         if: always()
         run: |
           mkdir -p /tmp/res && cp -r test-output/* /tmp/res/ || true
+          cd /tmp/res
+          git init -q -b r
           git config user.name "test-bot"
           git config user.email "test-bot@users.noreply.github.com"
-          git fetch origin resultats-tests || true
-          git checkout -B resultats-tests origin/resultats-tests 2>/dev/null || git checkout --orphan resultats-tests
-          git rm -rf --cached . >/dev/null 2>&1 || true
-          rm -rf api-${{ matrix.api }} && mkdir -p api-${{ matrix.api }}
-          cp -r /tmp/res/* api-${{ matrix.api }}/ || true
-          git add api-${{ matrix.api }}
-          git commit -m "Résultats test API ${{ matrix.api }}" || true
-          for i in 1 2 3; do git pull --rebase origin resultats-tests 2>/dev/null; git push origin resultats-tests && break; sleep 5; done
+          git add -A && git commit -qm "Résultats API ${{ matrix.api }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:resultats-api-${{ matrix.api }}
