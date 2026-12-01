@@ -56,7 +56,9 @@ private fun script(muet: Boolean) = """
         }, 2000);
         setInterval(function(){
           var v = document.querySelector('video');
-          console.log('LIVEMINI ' + (v ? ('t=' + v.currentTime.toFixed(1) + ' rs=' + v.readyState + ' pause=' + v.paused + ' muet=' + v.muted) : 'pas de video'));
+          console.log('LIVEMINI ' + (v ? ('t=' + v.currentTime.toFixed(1) + ' rs=' + v.readyState + ' pause=' + v.paused + ' muet=' + v.muted + ' err=' + (v.error ? v.error.code : '-')) : 'pas de video') +
+            ' | titre=' + document.title + ' | url=' + location.href.substring(0, 80) +
+            ' | texte=' + (document.body ? document.body.innerText.replace(/\s+/g, ' ').substring(0, 160) : ''));
         }, 10000);
       }
     })();
