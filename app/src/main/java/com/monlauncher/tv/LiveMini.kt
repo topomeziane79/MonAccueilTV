@@ -78,6 +78,7 @@ fun LiveMini(
     var muet by remember { mutableStateOf(muetAuDepart) }
     var videoId by remember { mutableStateOf<String?>(null) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var bloque by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { videoId = LiveMecque.videoId() }
 
     // Couper le son / mettre en pause quand l'écran n'est plus affiché
@@ -115,12 +116,19 @@ fun LiveMini(
             if (id != null) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
-                    factory = { ctx: Context -> creerWebView(ctx, id) { webView = it; it.evaluateJavascript(script(muet), null) } },
+                    factory = { ctx: Context -> creerWebView(ctx, id, onBloque = { bloque = it }) { webView = it; it.evaluateJavascript(script(muet), null) } },
                     onRelease = { it.destroy(); webView = null },
                 )
             } else {
                 Text("🕋 Chargement…", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp,
                     modifier = Modifier.align(Alignment.Center))
+            }
+            if (bloque) {
+                Text(
+                    "YouTube demande une vérification.\nOuvre une fois le direct dans l'appli YouTube, puis reviens.",
+                    color = Color.White, fontSize = 11.sp,
+                    modifier = Modifier.align(Alignment.Center).padding(8.dp),
+                )
             }
             Text(
                 if (muet) "🔇 OK = son" else "🔊 OK = muet",
@@ -149,7 +157,12 @@ fun LiveMini(
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun creerWebView(ctx: Context, id: String, onPret: (WebView) -> Unit): WebView =
+private fun creerWebView(
+    ctx: Context,
+    id: String,
+    onBloque: (Boolean) -> Unit,
+    onPret: (WebView) -> Unit,
+): WebView =
     WebView(ctx).apply {
         setBackgroundColor(AndroidColor.BLACK)
         isFocusable = false
@@ -162,7 +175,13 @@ private fun creerWebView(ctx: Context, id: String, onPret: (WebView) -> Unit): W
         settings.useWideViewPort = true
         webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                if (m.message().startsWith("LIVEMINI")) Log.i("MonAccueil", "Live: ${m.message()}")
+                val msg = m.message()
+                if (msg.startsWith("LIVEMINI")) {
+                    Log.i("MonAccueil", "Live: $msg")
+                    val b = msg.contains("not a bot") || msg.contains("pas un robot") ||
+                        msg.contains("Connectez-vous pour confirmer")
+                    post { onBloque(b && !msg.contains(" rs=4")) }
+                }
                 return true
             }
         }
