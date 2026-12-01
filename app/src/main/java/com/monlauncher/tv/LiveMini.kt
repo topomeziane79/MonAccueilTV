@@ -58,7 +58,8 @@ private fun script(muet: Boolean) = """
           var v = document.querySelector('video');
           console.log('LIVEMINI ' + (v ? ('t=' + v.currentTime.toFixed(1) + ' rs=' + v.readyState + ' pause=' + v.paused + ' muet=' + v.muted + ' err=' + (v.error ? v.error.code : '-')) : 'pas de video') +
             ' | titre=' + document.title + ' | url=' + location.href.substring(0, 80) +
-            ' | texte=' + (document.body ? document.body.innerText.replace(/\s+/g, ' ').substring(0, 160) : ''));
+            ' | erreurs=' + Array.prototype.slice.call(document.querySelectorAll('[class*=error],[class*=Error]')).map(function(e){return e.textContent.replace(/\s+/g,' ').trim();}).filter(function(t){return t;}).join(' / ').substring(0, 200) +
+            ' | lecteur=' + ((document.querySelector('#player, #movie_player, .player-container') || {}).textContent || '').replace(/\s+/g, ' ').trim().substring(0, 160));
         }, 10000);
       }
     })();
