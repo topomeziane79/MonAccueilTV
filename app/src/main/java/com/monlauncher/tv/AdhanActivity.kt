@@ -75,9 +75,6 @@ class AdhanActivity : ComponentActivity() {
                     if (!enCours) {
                         delay(1500)
                         if (!AdhanService.enCours.value && !joueLocal) {
-                            if (Reglages.liveMecque && !arretParUtilisateur) {
-                                LiveMecque.ouvrir(this@AdhanActivity, LiveMecque.videoId())
-                            }
                             finish()
                         }
                     }
@@ -175,28 +172,16 @@ private fun EcranAdhan(
                 }
             }
             Spacer(Modifier.width(24.dp))
-            Card(
-                onClick = { videoId?.let(onOuvrirLive) },
-                modifier = Modifier.weight(0.58f).aspectRatio(16f / 9f),
-                scale = CardDefaults.scale(focusedScale = 1.04f),
-                border = CardDefaults.border(
-                    focusedBorder = Border(androidx.compose.foundation.BorderStroke(3.dp, or))
-                ),
-                colors = CardDefaults.colors(containerColor = Color(0xCC000000)),
-            ) {
-                Column(
-                    Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text("🕋", fontSize = 56.sp)
-                    Text("La Mecque en direct", color = or, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (afficherLive) "S'ouvrira à la fin de l'adhan — ou appuie ici"
-                        else "Appuie ici pour regarder",
-                        color = Color.White.copy(alpha = 0.75f), fontSize = 15.sp,
-                    )
-                }
+            Column(Modifier.weight(0.58f), horizontalAlignment = Alignment.CenterHorizontally) {
+                LiveMini(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                    muetAuDepart = true,
+                )
+                Text(
+                    "Direct de La Mecque — sélectionne la fenêtre et appuie sur OK pour le son",
+                    color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
     }

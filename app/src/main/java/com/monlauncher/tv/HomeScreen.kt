@@ -106,6 +106,7 @@ fun HomeScreen(
                 onLaunch = { if (modeChoix) onBasculer(it.packageName) else onLaunch(it) },
                 onLongPress = { onBasculer(it.packageName) },
                 onLive = onLive,
+                afficherLive = remember(version) { Reglages.liveMecque },
                 firstTile = firstTile,
             )
             Spacer(Modifier.weight(1f))
@@ -200,33 +201,23 @@ private fun AppsRow(
     onLaunch: (TvApp) -> Unit,
     onLongPress: (TvApp) -> Unit,
     onLive: () -> Unit,
+    afficherLive: Boolean,
     firstTile: FocusRequester,
 ) {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    if (afficherLive) {
+        LiveMini(
+            modifier = Modifier.padding(start = 8.dp, end = 6.dp).width(184.dp).aspectRatio(16f / 9f),
+        )
+    }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
     ) {
-        item(key = "live") {
-            Card(
-                onClick = onLive,
-                modifier = Modifier.width(160.dp).aspectRatio(16f / 9f).focusRequester(firstTile),
-                scale = CardDefaults.scale(focusedScale = 1.12f),
-                border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Or))),
-                colors = CardDefaults.colors(containerColor = Color(0xE6101010)),
-            ) {
-                Column(
-                    Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text("🕋", fontSize = 26.sp)
-                    Text("La Mecque en direct", color = Or, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
         itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
             AppTile(
                 app = app,
+                modifierFocus = if (index == 0) Modifier.focusRequester(firstTile) else Modifier,
                 masquee = modeChoix && app.packageName in masquees,
                 modeChoix = modeChoix,
                 onClick = { onLaunch(app) },
@@ -250,11 +241,13 @@ private fun AppsRow(
             }
         }
     }
+  }
 }
 
 @Composable
 private fun AppTile(
     app: TvApp,
+    modifierFocus: Modifier = Modifier,
     masquee: Boolean,
     modeChoix: Boolean,
     onClick: () -> Unit,
@@ -264,7 +257,7 @@ private fun AppTile(
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.aspectRatio(16f / 9f),
+        modifier = modifier.aspectRatio(16f / 9f).then(modifierFocus),
         scale = CardDefaults.scale(focusedScale = 1.12f),
         border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Or))),
         colors = CardDefaults.colors(containerColor = Color(0xCC1C2A22)),

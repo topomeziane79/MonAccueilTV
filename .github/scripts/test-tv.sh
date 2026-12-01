@@ -39,4 +39,6 @@ adb shell dumpsys activity activities | grep -m1 -i "topResumedActivity" | sed '
 adb logcat -d > test-output/logcat.txt
 echo "===== ERREURS ====="
 grep -A40 "FATAL EXCEPTION" test-output/logcat.txt | head -80 || true
-grep "MonAccueil" test-output/logcat.txt | head -60 || true
+grep "MonAccueil" test-output/logcat.txt | grep -v "Live:" | head -40 || true
+echo "===== DIRECT ====="
+grep "Live:" test-output/logcat.txt | tail -15 || true

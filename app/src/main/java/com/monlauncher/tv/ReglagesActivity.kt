@@ -45,6 +45,7 @@ class ReglagesActivity : ComponentActivity() {
                 var volume by remember { mutableIntStateOf(Reglages.volumeAdhan) }
                 var prieres by remember { mutableStateOf(Reglages.prieresAdhan) }
                 var live by remember { mutableStateOf(Reglages.liveMecque) }
+                var demarrage by remember { mutableStateOf(Reglages.demarrage) }
                 var ecoute by remember { mutableStateOf(false) }
 
                 fun ecouter(fichier: String?) {
@@ -172,12 +173,38 @@ class ReglagesActivity : ComponentActivity() {
                     }
 
                     item {
-                        Section("Ouvrir le direct de La Mecque à la fin de l'adhan") {
+                        Section("Petite fenêtre du direct de La Mecque sur l'accueil") {
                             Choix(
                                 options = listOf("oui" to "Oui", "non" to "Non"),
                                 choisi = { (it == "oui") == live },
                                 onChoix = { live = it == "oui"; Reglages.liveMecque = live },
                             )
+                        }
+                    }
+
+                    item {
+                        Section("Démarrage") {
+                            Choix(
+                                options = listOf("oui" to "Ouvrir Mon Accueil quand la télé démarre", "non" to "Non"),
+                                choisi = { (it == "oui") == demarrage },
+                                onChoix = { demarrage = it == "oui"; Reglages.demarrage = demarrage },
+                            )
+                            val homeActif = remember { HomeOverrideService.isEnabled(this@ReglagesActivity) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (homeActif) "✓ Le bouton Home ouvre Mon Accueil (l'accueil Google TV reste installé)"
+                                    else "✗ Le bouton Home ouvre encore l'accueil Google TV",
+                                    color = if (homeActif) Or else Color(0xFFFF8A80), fontSize = 14.sp,
+                                )
+                                if (!homeActif) {
+                                    Spacer(Modifier.width(16.dp))
+                                    Button(onClick = {
+                                        runCatching {
+                                            startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                        }
+                                    }) { Text("Activer") }
+                                }
+                            }
                         }
                     }
                     item { Spacer(Modifier.height(40.dp)) }

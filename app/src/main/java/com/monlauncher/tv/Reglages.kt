@@ -90,10 +90,15 @@ object Reglages {
         get() = prefs?.getStringSet("prieres_adhan", null)?.toSet() ?: Config.ADHAN_PRIERES
         set(v) = edit { putStringSet("prieres_adhan", HashSet(v)) }
 
-    /** Ouvrir automatiquement le direct de La Mecque à la fin de l'adhan */
+    /** Petite fenêtre du direct de La Mecque sur l'accueil */
     var liveMecque: Boolean
-        get() = prefs?.getBoolean("live_apres", false) ?: false
-        set(v) = edit { putBoolean("live_apres", v) }
+        get() = prefs?.getBoolean("live_mini", true) ?: true
+        set(v) = edit { putBoolean("live_mini", v) }
+
+    /** Ouvrir Mon Accueil quand la télé démarre */
+    var demarrage: Boolean
+        get() = prefs?.getBoolean("demarrage", true) ?: true
+        set(v) = edit { putBoolean("demarrage", v) }
 }
 
 class MonAccueilApp : Application() {
